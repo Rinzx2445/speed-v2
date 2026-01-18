@@ -1,0 +1,93 @@
+-- Limpiar instancias previas para evitar acumulación de botones
+if game.CoreGui:FindFirstChild("SafeSpeedFinal") then 
+    game.CoreGui.SafeSpeedFinal:Destroy() 
+end
+
+local player = game.Players.LocalPlayer
+local runService = game:GetService("RunService")
+local userInputService = game:GetService("UserInputService")
+
+local speedEnabled = false
+local addedSpeed = 12 -- 16 + 12 = 28 total
+
+-- Crear Interfaz
+local sg = Instance.new("ScreenGui", game:GetService("CoreGui"))
+sg.Name = "SafeSpeedFinal"
+
+local btn = Instance.new("TextButton", sg)
+btn.Size = UDim2.new(0, 150, 0, 45)
+btn.Position = UDim2.new(0.5, -75, 0.2, 0)
+btn.Text = "SPEED: OFF [F]"
+btn.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
+btn.TextColor3 = Color3.new(1, 1, 1)
+btn.Font = Enum.Font.GothamBold
+btn.TextSize = 14
+
+local corner = Instance.new("UICorner", btn)
+corner.CornerRadius = UDim.new(0, 10)
+
+-- Función Toggle (Cambiar estado)
+local function toggleSpeed()
+    speedEnabled = not speedEnabled
+    if speedEnabled then
+        btn.Text = "SPEED: ON [F]"
+        btn.BackgroundColor3 = Color3.fromRGB(0, 180, 100)
+    else
+        btn.Text = "SPEED: OFF [F]"
+        btn.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
+    end
+end
+
+-- Lógica para la tecla F
+userInputService.InputBegan:Connect(function(input, gameProcessed)
+    -- gameProcessed evita que se active si estás escribiendo en el chat
+    if not gameProcessed and input.KeyCode == Enum.KeyCode.F then
+        toggleSpeed()
+    end
+end)
+
+-- Click en el botón
+btn.MouseButton1Click:Connect(toggleSpeed)
+
+-- Lógica para arrastrar (Draggable)
+local dragging, dragInput, dragStart, startPos
+btn.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = true
+        dragStart = input.Position
+        startPos = btn.Position
+        input.Changed:Connect(function()
+            if input.UserInputState == Enum.UserInputState.End then dragging = false end
+        end)
+    end
+end)
+btn.InputChanged:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+        dragInput = input
+    end
+end)
+runService.RenderStepped:Connect(function()
+    if dragging and dragInput then
+        local delta = dragInput.Position - dragStart
+        btn.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+    end
+end)
+
+-- Lógica de Velocidad Física (Bypass Anti-Cheat)
+runService.Heartbeat:Connect(function()
+    if speedEnabled then
+        pcall(function()
+            local char = player.Character
+            local root = char and char:FindFirstChild("HumanoidRootPart")
+            local hum = char and char:FindFirstChildOfClass("Humanoid")
+            
+            if root and hum and hum.MoveDirection.Magnitude > 0 then
+                root.Velocity = Vector3.new(
+                    hum.MoveDirection.X * (16 + addedSpeed), 
+                    root.Velocity.Y, 
+                    hum.MoveDirection.Z * (16 + addedSpeed)
+                )
+            end
+        end)
+    end
+end)
